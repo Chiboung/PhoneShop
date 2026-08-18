@@ -21,10 +21,7 @@ class AdminChatsListScreen extends StatelessWidget {
           appBar: AppBar(
             backgroundColor: backgroundColor,
             elevation: 0,
-            title: Text(
-              'User Support Inbox',
-              style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
-            ),
+            title: Text('Support Inbox', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
             centerTitle: true,
             iconTheme: IconThemeData(color: textColor),
           ),
@@ -39,61 +36,42 @@ class AdminChatsListScreen extends StatelessWidget {
               }
 
               if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                return Center(
-                  child: Text(
-                    'No active user support chats.',
-                    style: TextStyle(color: subtitleColor, fontSize: 16),
-                  ),
-                );
+                return Center(child: Text('No active chats', style: TextStyle(color: subtitleColor)));
               }
 
               final chatDocs = snapshot.data!.docs;
 
-              return ListView.builder(
-                padding: const EdgeInsets.all(12),
+              return ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 itemCount: chatDocs.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final chatData = chatDocs[index].data() as Map<String, dynamic>;
-                  final userId = chatData['userId'] ?? '';
+                  
+                  // Use the document ID as the userId if the field 'userId' doesn't exist
+                  final userId = chatDocs[index].id; 
                   final userEmail = chatData['userEmail'] ?? 'Unknown User';
-                  final lastMessage = chatData['lastMessage'] ?? 'No messages yet';
+                  final lastMessage = chatData['lastMessage'] ?? '...';
 
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                  return Card(
+                    color: cardColor,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                       leading: CircleAvatar(
                         backgroundColor: AppColors.bgColor,
-                        child: Text(
-                          userEmail.isNotEmpty ? userEmail[0].toUpperCase() : 'U',
-                          style: const TextStyle(color: Colors.white),
+                        child: Text(userEmail[0].toUpperCase(), style: const TextStyle(color: Colors.white)),
+                      ),
+                      title: Text(userEmail, style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
+                      subtitle: Text(lastMessage, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: subtitleColor)),
+                      trailing: Icon(Icons.chevron_right, color: subtitleColor),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AdminChatDetailScreen(userId: userId, userEmail: userEmail),
                         ),
                       ),
-                      title: Text(
-                        userEmail,
-                        style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
-                      ),
-                      subtitle: Text(
-                        lastMessage,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: subtitleColor),
-                      ),
-                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AdminChatDetailScreen(
-                              userId: userId,
-                              userEmail: userEmail,
-                            ),
-                          ),
-                        );
-                      },
                     ),
                   );
                 },

@@ -24,13 +24,12 @@ class _SearchScreenState extends State<SearchScreen> {
   void initState() {
     super.initState();
     _searchController.addListener(() {
-      setState(() {}); // Rebuilds to show/hide the clear icon dynamically
+      setState(() {}); 
     });
   }
 
   @override
   void dispose() {
-    // Automatically save the current search query to history when leaving the screen
     if (_searchQuery.trim().isNotEmpty) {
       _saveSearchQueryStatic(_searchQuery);
     }
@@ -38,7 +37,6 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  // Static helper to save history during dispose (since async operations in dispose run unawaited)
   void _saveSearchQueryStatic(String query) {
     final trimmedQuery = query.trim();
     if (trimmedQuery.isEmpty) return;
@@ -69,7 +67,6 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  // Save or update search query in Firestore history (for active taps/submits)
   Future<void> _saveSearchQuery(String query) async {
     final trimmedQuery = query.trim();
     if (trimmedQuery.isEmpty) return;
@@ -102,7 +99,6 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  // Delete single history item
   Future<void> _deleteHistoryItem(String docId) async {
     final user = _auth.currentUser;
     final userId = user?.uid ?? 'anonymous_user';
@@ -119,7 +115,6 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  // Clear all search history
   Future<void> _clearAllHistory() async {
     final user = _auth.currentUser;
     final userId = user?.uid ?? 'anonymous_user';
@@ -150,8 +145,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
       return Image.network(
         imagePath,
-        fit: BoxFit.cover,
-        width: double.infinity,
+        fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => Container(
           color: Colors.grey.withOpacity(0.1),
           child: const Icon(Icons.image_not_supported, color: Colors.grey),
@@ -161,8 +155,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
     return Image.asset(
       imagePath,
-      fit: BoxFit.cover,
-      width: double.infinity,
+      fit: BoxFit.contain,
       errorBuilder: (_, __, ___) => Container(
         color: Colors.grey.withOpacity(0.1),
         child: const Icon(Icons.image_not_supported, color: Colors.grey),
@@ -218,13 +211,11 @@ class _SearchScreenState extends State<SearchScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: 120,
-                    maxHeight: 250,
-                  ),
-                  child: SizedBox(
-                    width: double.infinity,
+                SizedBox(
+                  height: 190,
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
                     child: _buildProductImage(imagePath),
                   ),
                 ),
@@ -262,21 +253,13 @@ class _SearchScreenState extends State<SearchScreen> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 6),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: [
-                          const Text(
-                            '\$',
-                            style: TextStyle(
-                              color: AppColors.bgColor,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
                           Text(
-                            finalPrice.toStringAsFixed(2),
+                            '\$${finalPrice.toStringAsFixed(2)}',
                             style: const TextStyle(
                               color: AppColors.bgColor,
                               fontSize: 15,
@@ -384,10 +367,21 @@ class _SearchScreenState extends State<SearchScreen> {
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.search,
-                                  color: isDarkMode ? Colors.white70 : Colors.black54,
-                                  size: 22,
+                                GestureDetector(
+                                  onTap: () {
+                                    final val = _searchController.text.trim();
+                                    if (val.isNotEmpty) {
+                                      _saveSearchQuery(val);
+                                      setState(() {
+                                        _searchQuery = val.toLowerCase();
+                                      });
+                                    }
+                                  },
+                                  child: Icon(
+                                    Icons.search,
+                                    color: isDarkMode ? Colors.white70 : Colors.black54,
+                                    size: 22,
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -401,14 +395,14 @@ class _SearchScreenState extends State<SearchScreen> {
                                     textInputAction: TextInputAction.search,
                                     onChanged: (value) {
                                       setState(() {
-                                        _searchQuery = value.trim();
+                                        _searchQuery = value.trim().toLowerCase();
                                       });
                                     },
                                     onSubmitted: (value) {
                                       if (value.trim().isNotEmpty) {
                                         _saveSearchQuery(value);
                                         setState(() {
-                                          _searchQuery = value.trim();
+                                          _searchQuery = value.trim().toLowerCase();
                                         });
                                       }
                                     },
@@ -432,10 +426,13 @@ class _SearchScreenState extends State<SearchScreen> {
                                         _searchQuery = '';
                                       });
                                     },
-                                    child: Icon(
-                                      Icons.clear,
-                                      color: isDarkMode ? Colors.white70 : Colors.black54,
-                                      size: 18,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Icon(
+                                        Icons.clear,
+                                        color: isDarkMode ? Colors.white70 : Colors.black54,
+                                        size: 18,
+                                      ),
                                     ),
                                   )
                                 else
@@ -534,7 +531,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                         _searchController.text = queryText;
                                         _saveSearchQuery(queryText);
                                         setState(() {
-                                          _searchQuery = queryText;
+                                          _searchQuery = queryText.toLowerCase();
                                         });
                                       },
                                     );
@@ -548,10 +545,6 @@ class _SearchScreenState extends State<SearchScreen> {
                     : StreamBuilder<QuerySnapshot>(
                         stream: FirebaseFirestore.instance
                             .collection('products')
-                            .where('name',
-                                isGreaterThanOrEqualTo: _searchQuery)
-                            .where('name',
-                                isLessThanOrEqualTo: '$_searchQuery\uf8ff')
                             .snapshots(),
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
@@ -571,8 +564,20 @@ class _SearchScreenState extends State<SearchScreen> {
                               ),
                             );
                           }
+                          final docs = snapshot.data!.docs.where((doc) {
+                            final data = doc.data() as Map<String, dynamic>;
+                            final name = (data['name'] ?? '').toString().toLowerCase();
+                            return name.contains(_searchQuery);
+                          }).toList();
 
-                          final docs = snapshot.data!.docs;
+                          if (docs.isEmpty) {
+                            return Center(
+                              child: Text(
+                                'No items found',
+                                style: TextStyle(color: textColor),
+                              ),
+                            );
+                          }
 
                           return MasonryGridView.count(
                             padding: const EdgeInsets.all(10),
@@ -581,8 +586,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             crossAxisSpacing: 10,
                             itemCount: docs.length,
                             itemBuilder: (context, index) {
-                              final data =
-                                  docs[index].data() as Map<String, dynamic>;
+                              final data = docs[index].data() as Map<String, dynamic>;
                               return _buildProductCard(data, isDarkMode);
                             },
                           );

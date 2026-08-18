@@ -41,6 +41,14 @@ class _LoginScreenState extends State<LoginScreen> {
       final users = userCredential.user;
 
       if (users != null) {
+        // Check if email is verified
+        if (!users.emailVerified) {
+          EasyLoading.dismiss();
+          await FirebaseAuth.instance.signOut();
+          EasyLoading.showError('Please verify your email address before logging in!');
+          return;
+        }
+
         String role = 'customer'; 
 
         try {

@@ -206,7 +206,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Order ID & Status Header Card
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -356,22 +355,38 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                 if (itemImageUrl.isNotEmpty) ...[
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        minWidth: 50,
-                                        maxWidth: 60,
-                                        maxHeight: 70,
-                                      ),
-                                      child: Image.network(
-                                        itemImageUrl,
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (context, error, stackTrace) => Container(
-                                          width: 50,
-                                          height: 50,
-                                          color: Colors.grey.withOpacity(0.2),
-                                          child: const Icon(Icons.broken_image, color: Colors.grey, size: 20),
-                                        ),
-                                      ),
+                                    child: Container(
+                                      width: 70,
+                                      height: 70,
+                                      color: isDarkMode ? AppColors.darkCard : AppColors.white,
+                                      child: itemImageUrl.isNotEmpty
+                                          ? (itemImageUrl.startsWith('http')
+                                              ? Image.network(
+                                                  itemImageUrl,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (context, error, stackTrace) => Container(
+                                                    width: 50,
+                                                    height: 50,
+                                                    color: Colors.grey.withOpacity(0.2),
+                                                    child: const Icon(Icons.broken_image, color: Colors.grey, size: 20),
+                                                  ),
+                                                )
+                                              : Image.asset(
+                                                  itemImageUrl,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (context, error, stackTrace) => Container(
+                                                    width: 50,
+                                                    height: 50,
+                                                    color: Colors.grey.withOpacity(0.2),
+                                                    child: const Icon(Icons.broken_image, color: Colors.grey, size: 20),
+                                                  ),
+                                                ))
+                                          : Container(
+                                              width: 50,
+                                              height: 50,
+                                              color: Colors.grey.withOpacity(0.2),
+                                              child: const Icon(Icons.image_outlined, color: Colors.grey, size: 20),
+                                            ),
                                     ),
                                   ),
                                   const SizedBox(width: 12),

@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:project_t1/config/app_colors.dart';
+import 'package:project_t1/screens/cards/address_card.dart';
 
 class BuyScreen extends StatefulWidget {
   final Map<String, dynamic>? itemData;
@@ -300,20 +302,17 @@ class _BuyScreenState extends State<BuyScreen> {
                             final double val = (promoData['discountValue'] ?? promoData['discountPercentage'] ?? 0).toDouble();
                             final String discountLabel = type == 'fixed' ? '\$${val.toStringAsFixed(2)} OFF' : '${val.toStringAsFixed(0)}% OFF';
 
-                            // 1. Check Expiry Date
                             Timestamp? expiresAt = promoData['expiresAt'];
                             if (expiresAt != null && DateTime.now().isAfter(expiresAt.toDate())) {
                               return const SizedBox.shrink(); 
                             }
 
-                            // 2. Check Global Max Uses
                             final int timesUsed = promoData['timesUsed'] ?? 0;
                             final int? maxUses = promoData['maxUses'];
                             if (maxUses != null && timesUsed >= maxUses) {
                               return const SizedBox.shrink(); 
                             }
 
-                            // 3. Check Per-User Usage Limit via subcollection
                             final userUsageDoc = await FirebaseFirestore.instance
                                 .collection('promocodes')
                                 .doc(docId)
@@ -414,7 +413,7 @@ class _BuyScreenState extends State<BuyScreen> {
         return Scaffold(
           backgroundColor: backgroundColor,
           appBar: AppBar(
-            title: Text('Checkout',style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+            title: Text('Checkout', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
             backgroundColor: backgroundColor,
             foregroundColor: Colors.white,
             elevation: 0,
@@ -459,29 +458,29 @@ class _BuyScreenState extends State<BuyScreen> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Container(
-                            constraints: const BoxConstraints(
-                              minWidth: 70,
-                              minHeight: 70,
-                              maxWidth: 90,
-                              maxHeight: 110,
-                            ),
+                            width: 80,
+                            height: 80,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: isDarkMode ? AppColors.darkCard : AppColors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              color: cardColor,
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(10),
                               child: imageUrl.isNotEmpty
                                   ? (imageUrl.startsWith('http')
                                       ? Image.network(
                                           imageUrl,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, color: Colors.grey),
+                                          fit: BoxFit.contain,
+                                          // width: 80,
+                                          // height: 80,
+                                          errorBuilder: (context, error, stackTrace) => 
+                                              const Icon(Icons.broken_image, color: Colors.grey),
                                         )
                                       : Image.asset(
                                           imageUrl,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, color: Colors.grey),
+                                          fit: BoxFit.contain,
+                                          // width: 80,
+                                          // height: 80,
                                         ))
                                   : const Icon(Icons.shopping_bag_outlined, color: Colors.grey),
                             ),
@@ -506,7 +505,6 @@ class _BuyScreenState extends State<BuyScreen> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    // Quantity Controls (- and +)
                                     Row(
                                       children: [
                                         InkWell(
@@ -562,7 +560,6 @@ class _BuyScreenState extends State<BuyScreen> {
                                         ),
                                       ],
                                     ),
-                                    // Item total line price
                                     Text(
                                       '\$${(finalPrice * currentQty).toStringAsFixed(2)}',
                                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textColor),
@@ -647,21 +644,38 @@ class _BuyScreenState extends State<BuyScreen> {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor),
                 ),
                 const SizedBox(height: 8),
+                // FIXED: Query addresses from sub-collection users -> {userId} -> addresses
                 StreamBuilder<QuerySnapshot>(
                   stream: user != null
                       ? FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(user.uid)
                           .collection('addresses')
-                          .where('userId', isEqualTo: user.uid)
                           .snapshots()
                       : const Stream.empty(),
                   builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator(color: AppColors.bgColor));
+                    }
                     if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                      _selectedAddress = null;
                       return Text('No saved addresses found. Please add one.', style: TextStyle(color: subtitleColor));
                     }
                     final addresses = snapshot.data!.docs;
                     
-                    if (_selectedAddress == null || !addresses.any((doc) => (doc.data() as Map<String, dynamic>)['address'] == _selectedAddress)) {
-                      _selectedAddress = (addresses.first.data() as Map<String, dynamic>)['address'];
+                    // Construct a readable string address for selection value
+                    List<Map<String, dynamic>> addressList = addresses.map((doc) {
+                      final data = doc.data() as Map<String, dynamic>;
+                      final fullStr = '${data['street'] ?? ''}, ${data['city'] ?? ''}';
+                      return {
+                        'id': doc.id,
+                        'display': fullStr,
+                        'data': data,
+                      };
+                    }).toList();
+
+                    if (_selectedAddress == null || !addressList.any((addr) => addr['display'] == _selectedAddress)) {
+                      _selectedAddress = addressList.first['display'];
                     }
 
                     return Container(
@@ -676,13 +690,13 @@ class _BuyScreenState extends State<BuyScreen> {
                           value: _selectedAddress,
                           isExpanded: true,
                           dropdownColor: cardColor,
-                          items: addresses.map((doc) {
-                            final data = doc.data() as Map<String, dynamic>;
-                            final addr = data['address'] ?? '';
+                          items: addressList.map((addrMap) {
+                            final data = addrMap['data'] as Map<String, dynamic>;
+                            final displayVal = addrMap['display'] as String;
                             return DropdownMenuItem<String>(
-                              value: addr,
+                              value: displayVal,
                               child: Text(
-                                '${data['title'] ?? 'Address'}: $addr',
+                                '${data['fullName'] ?? 'Address'}: $displayVal',
                                 style: TextStyle(color: textColor),
                               ),
                             );
@@ -829,143 +843,181 @@ class _BuyScreenState extends State<BuyScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 onPressed: _isLoading ? null : () async {
-                    setState(() => _isLoading = true);
-                    try {
-                      String phoneNumber = 'N/A';
+                  if (_selectedAddress == null || _selectedAddress!.isEmpty) {
+                    EasyLoading.showInfo('Please set your shipping address first.');
+                    await Future.delayed(const Duration(milliseconds: 1000)); 
+                    EasyLoading.dismiss();
+                    
+                    showDialog(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Address Required'),
+                        content: const Text('Please set your shipping address before placing an order.'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('Cancel'),
+                          ),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.bgColor),
+                            onPressed: () {
+                              Navigator.pop(context);
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (context) => const AddressCard()),
+                              );
+                            },
+                            child: const Text('Set Address', style: TextStyle(color: Colors.white)),
+                          ),
+                        ],
+                      ),
+                    );
+                    return;
+                  }
 
-                      if (_selectedAddress != null) {
-                        final addressQuery = await FirebaseFirestore.instance
-                            .collection('addresses')
-                            .where('address', isEqualTo: _selectedAddress)
-                            .limit(1)
-                            .get();
-                            
-                        if (addressQuery.docs.isNotEmpty) {
-                          final addrData = addressQuery.docs.first.data();
-                          phoneNumber = addrData['phone'] ?? addrData['phoneNumber'] ?? 'N/A';
-                        }
-                      }
+                  setState(() => _isLoading = true);
+                  EasyLoading.show(status: 'Placing order...');
 
-                      if (phoneNumber == 'N/A' && user != null) {
-                        final userDoc = await FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(user.uid)
-                            .get();
-                            
-                        if (userDoc.exists) {
-                          final userData = userDoc.data();
-                          phoneNumber = userData?['phone'] ?? userData?['phoneNumber'] ?? user.phoneNumber ?? 'N/A';
-                        }
-                      }
+                  try {
+                    String phoneNumber = 'N/A';
 
-                      double calculatedDiscountAmount = 0.0;
-                      double calculatedTotalAmount = _subtotalAmount;
-
-                      await FirebaseFirestore.instance.runTransaction((transaction) async {
-                        DocumentSnapshot? promoSnapshot;
-                        DocumentReference? userUsageRef;
-                        DocumentSnapshot? userUsageSnapshot;
-
-                        if (_appliedPromoDocId != null && user != null) {
-                          final promoRef = FirebaseFirestore.instance.collection('promocodes').doc(_appliedPromoDocId);
-                          promoSnapshot = await transaction.get(promoRef);
-
-                          userUsageRef = promoRef.collection('usedBy').doc(user.uid);
-                          userUsageSnapshot = await transaction.get(userUsageRef);
-                        }
-
-                        if (promoSnapshot != null && promoSnapshot.exists) {
-                          final promoData = promoSnapshot.data() as Map<String, dynamic>?;
-                          final int timesUsed = promoData?['timesUsed'] ?? 0;
-                          final int? maxUses = promoData?['maxUses'];
-                          final int maxUsesPerUser = promoData?['maxUsesPerUser'] ?? 1;
-                          final Timestamp? expiresAt = promoData?['expiresAt'];
+                    if (_selectedAddress != null && user != null) {
+                      final addressQuery = await FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(user.uid)
+                          .collection('addresses')
+                          .get();
                           
-                          final String type = promoData?['discountType'] ?? promoData?['type'] ?? 'percentage';
-                          final double val = (promoData?['discountValue'] ?? 
-                                                promoData?['discountPercentage'] ?? 
-                                                promoData?['discount'] ?? 
-                                                0.0).toDouble();
+                      for (var doc in addressQuery.docs) {
+                        final data = doc.data();
+                        final fullStr = '${data['street'] ?? ''}, ${data['city'] ?? ''}';
+                        if (fullStr == _selectedAddress) {
+                          phoneNumber = data['phone'] ?? 'N/A';
+                          break;
+                        }
+                      }
+                    }
 
-                          if (expiresAt != null && DateTime.now().isAfter(expiresAt.toDate())) {
-                            throw Exception('The applied promo code has expired.');
-                          }
-                          if (maxUses != null && timesUsed >= maxUses) {
-                            throw Exception('The applied promo code has reached its limit.');
-                          }
+                    if (phoneNumber == 'N/A' && user != null) {
+                      final userDoc = await FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(user.uid)
+                          .get();
+                          
+                      if (userDoc.exists) {
+                        final userData = userDoc.data();
+                        phoneNumber = userData?['phone'] ?? userData?['phoneNumber'] ?? user.phoneNumber ?? 'N/A';
+                      }
+                    }
 
-                          int currentUserUsage = 0;
-                          if (userUsageSnapshot != null && userUsageSnapshot.exists) {
-                            currentUserUsage = userUsageSnapshot.data() is Map 
-                                ? ((userUsageSnapshot.data() as Map<String, dynamic>)['count'] ?? 0) 
-                                : 0;
-                          }
+                    double calculatedDiscountAmount = 0.0;
+                    double calculatedTotalAmount = _subtotalAmount;
 
-                          if (currentUserUsage >= maxUsesPerUser) {
-                            throw Exception('You have reached the maximum limit for this promo code.');
-                          }
+                    await FirebaseFirestore.instance.runTransaction((transaction) async {
+                      DocumentSnapshot? promoSnapshot;
+                      DocumentReference? userUsageRef;
+                      DocumentSnapshot? userUsageSnapshot;
 
-                          if (type == 'fixed') {
-                            calculatedDiscountAmount = val > _subtotalAmount ? _subtotalAmount : val;
-                          } else {
-                            calculatedDiscountAmount = _subtotalAmount * (val / 100);
-                          }
+                      if (_appliedPromoDocId != null && user != null) {
+                        final promoRef = FirebaseFirestore.instance.collection('promocodes').doc(_appliedPromoDocId);
+                        promoSnapshot = await transaction.get(promoRef);
 
-                          transaction.update(promoSnapshot.reference, {'timesUsed': timesUsed + 1});
+                        userUsageRef = promoRef.collection('usedBy').doc(user.uid);
+                        userUsageSnapshot = await transaction.get(userUsageRef);
+                      }
 
-                          if (userUsageRef != null) {
-                            transaction.set(userUsageRef, {'count': currentUserUsage + 1}, SetOptions(merge: true));
-                          }
+                      if (promoSnapshot != null && promoSnapshot.exists) {
+                        final promoData = promoSnapshot.data() as Map<String, dynamic>?;
+                        final int timesUsed = promoData?['timesUsed'] ?? 0;
+                        final int? maxUses = promoData?['maxUses'];
+                        final int maxUsesPerUser = promoData?['maxUsesPerUser'] ?? 1;
+                        final Timestamp? expiresAt = promoData?['expiresAt'];
+                        
+                        final String type = promoData?['discountType'] ?? promoData?['type'] ?? 'percentage';
+                        final double val = (promoData?['discountValue'] ?? 
+                                              promoData?['discountPercentage'] ?? 
+                                              promoData?['discount'] ?? 
+                                              0.0).toDouble();
+
+                        if (expiresAt != null && DateTime.now().isAfter(expiresAt.toDate())) {
+                          throw Exception('The applied promo code has expired.');
+                        }
+                        if (maxUses != null && timesUsed >= maxUses) {
+                          throw Exception('The applied promo code has reached its limit.');
                         }
 
-                        calculatedTotalAmount = _subtotalAmount - calculatedDiscountAmount;
-
-                        final orderRef = FirebaseFirestore.instance.collection('orders').doc();
-                        transaction.set(orderRef, {
-                          'userId': user?.uid,
-                          'items': _itemsToBuy,
-                          'subtotalAmount': _subtotalAmount,
-                          'discountAmount': calculatedDiscountAmount,
-                          'promoCode': _appliedPromoCode,
-                          'totalAmount': calculatedTotalAmount,
-                          'shippingAddress': _selectedAddress ?? 'Default Address',
-                          'paymentMethod': _selectedPaymentMethod ?? 'Cash on Delivery',
-                          'phone': phoneNumber,
-                          'status': 'pending',
-                          'createdAt': FieldValue.serverTimestamp(),
-                        });
-
-                        if (widget.cartItems != null && user != null) {
-                          for (var item in widget.cartItems!) {
-                            if (item['id'] != null) {
-                              final cartDocRef = FirebaseFirestore.instance
-                                  .collection('users')
-                                  .doc(user.uid)
-                                  .collection('cart')
-                                  .doc(item['id']);
-                              transaction.delete(cartDocRef);
-                            }
-                          }
+                        int currentUserUsage = 0;
+                        if (userUsageSnapshot != null && userUsageSnapshot.exists) {
+                          currentUserUsage = userUsageSnapshot.data() is Map 
+                              ? ((userUsageSnapshot.data() as Map<String, dynamic>)['count'] ?? 0) 
+                              : 0;
                         }
+
+                        if (currentUserUsage >= maxUsesPerUser) {
+                          throw Exception('You have reached the maximum limit for this promo code.');
+                        }
+
+                        if (type == 'fixed') {
+                          calculatedDiscountAmount = val > _subtotalAmount ? _subtotalAmount : val;
+                        } else {
+                          calculatedDiscountAmount = _subtotalAmount * (val / 100);
+                        }
+
+                        transaction.update(promoSnapshot.reference, {'timesUsed': timesUsed + 1});
+
+                        if (userUsageRef != null) {
+                          transaction.set(userUsageRef, {'count': currentUserUsage + 1}, SetOptions(merge: true));
+                        }
+                      }
+
+                      calculatedTotalAmount = _subtotalAmount - calculatedDiscountAmount;
+
+                      final orderRef = FirebaseFirestore.instance.collection('orders').doc();
+                      transaction.set(orderRef, {
+                        'userId': user?.uid,
+                        'items': _itemsToBuy,
+                        'subtotalAmount': _subtotalAmount,
+                        'discountAmount': calculatedDiscountAmount,
+                        'promoCode': _appliedPromoCode,
+                        'totalAmount': calculatedTotalAmount,
+                        'shippingAddress': _selectedAddress ?? 'Default Address',
+                        'paymentMethod': _selectedPaymentMethod ?? 'Cash on Delivery',
+                        'phone': phoneNumber,
+                        'status': 'pending',
+                        'createdAt': FieldValue.serverTimestamp(),
                       });
 
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Order placed successfully!')),
-                        );
-                        Navigator.pop(context);
+                      // FIXED: លុបទំនិញចេញពី Cart តាម Document ID ត្រឹមត្រូវក្នុង Firestore
+                      if (widget.cartItems != null && user != null) {
+                        for (var item in widget.cartItems!) {
+                          final cartDocId = item['cartDocId'] ?? item['id'];
+                          if (cartDocId != null) {
+                            final cartDocRef = FirebaseFirestore.instance
+                                .collection('users')
+                                .doc(user.uid)
+                                .collection('cart')
+                                .doc(cartDocId);
+                            transaction.delete(cartDocRef);
+                          }
+                        }
                       }
-                    } catch (e) {
-                      if (context.mounted) {
-                        final errorMessage = e.toString().replaceAll('Exception: ', '');
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error placing order: $errorMessage')),
-                        );
-                      }
-                    } finally {
-                      if (mounted) setState(() => _isLoading = false);
+                    });
+
+                    if (context.mounted) {
+                      EasyLoading.dismiss();
+                      EasyLoading.showSuccess('Order placed successfully!');
+                      Navigator.pop(context);
                     }
-                  },
+                  } catch (e) {
+                    if (context.mounted) {
+                      EasyLoading.dismiss();
+                      final errorMessage = e.toString().replaceAll('Exception: ', '');
+                      EasyLoading.showError('Error: $errorMessage');
+                    }
+                  } finally {
+                    if (mounted) setState(() => _isLoading = false);
+                  }
+                },
                 child: _isLoading
                     ? const SizedBox(
                         height: 20,

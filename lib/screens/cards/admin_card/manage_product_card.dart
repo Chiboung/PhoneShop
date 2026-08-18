@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:project_t1/config/app_colors.dart';
+import 'package:project_t1/screens/cards/admin_card/product_add_screen.dart';
+import 'package:project_t1/screens/cards/admin_card/product_edit.dart';
 
 class ManageProductsCard extends StatefulWidget {
   const ManageProductsCard({super.key});
@@ -14,276 +16,7 @@ class _ManageProductsCardState extends State<ManageProductsCard> {
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
-  final List<String> _localImages = const [
-    'assets/images/iPhone-17-p.jpg',
-    'assets/images/i-14-p.png',
-    'assets/images/i-14-pu.png',
-    'assets/images/i-16e-h.png',
-    'assets/images/i-16p-h.png',
-    'assets/images/i-17-b.png',
-    'assets/images/i-17-o.png',
-    'assets/images/i-17a-s.png',
-    'assets/images/o-a5-w.png',
-    'assets/images/o-f-n6.png',
-    'assets/images/o-r15-b.png',
-    'assets/images/v-1-pu.png',
-    'assets/images/v-2-g.png',
-    'assets/images/v-3-b.png',
-    'assets/images/v-4-b.png',
-    'assets/images/v-5-p.png',
-    'assets/images/v-6-p.png',
-    'assets/images/v-7-w.png',
-    'assets/images/x-1-w.png',
-    'assets/images/x-2-g.png',
-    'assets/images/x-3-w.png',
-    'assets/images/x-4-p.png',
-    'assets/images/x-5-w.png',
-    'assets/images/x-6-b.png',
-    'assets/images/x-7-p.png',
-    'assets/images/x-8-w.png',
-    'assets/images/h-1-b.png',
-    'assets/images/h-2-g.png',
-    'assets/images/h-3-b.png',
-    'assets/images/h-4-bu.png',
-    'assets/images/h-5.png',
-  ];
-
-  void _showProductFormDialog(BuildContext context, {DocumentSnapshot? doc}) {
-    final isEditing = doc != null;
-    final data = isEditing ? doc.data() as Map<String, dynamic> : {};
-
-    final nameController = TextEditingController(text: data['name'] ?? '');
-    final priceController = TextEditingController(
-      text: data['price'] != null ? data['price'].toString() : '',
-    );
-    final textController = TextEditingController(text: data['text'] ?? '');
-    final discountController = TextEditingController(
-      text: data['discount'] != null ? data['discount'].toString() : '',
-    );
-
-    String? selectedModel = data['model'];
-
-    String selectedImagePath = data['image'] ?? _localImages.first;
-    if (!_localImages.contains(selectedImagePath)) {
-      selectedImagePath = _localImages.first;
-    }
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return ValueListenableBuilder<bool>(
-          valueListenable: appDarkModeNotifier,
-          builder: (context, isDarkMode, child) {
-            final dialogBg = isDarkMode ? AppColors.darkCard : Colors.white;
-            final textColor = isDarkMode ? Colors.white : Colors.black87;
-            final subtitleColor = isDarkMode ? Colors.grey[400] : Colors.grey[600];
-            const primaryColor = AppColors.bgColor;
-
-            return AlertDialog(
-              backgroundColor: dialogBg,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              title: Text(
-                isEditing ? 'Edit Product' : 'Add New Product',
-                style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      constraints: const BoxConstraints(maxHeight: 150),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: isDarkMode ? Colors.grey[700]! : Colors.grey[300]!),
-                        color: isDarkMode ? Colors.grey[850] : Colors.grey[100],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.asset(
-                          selectedImagePath,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => SizedBox(
-                            height: 100,
-                            child: Center(
-                              child: Icon(
-                                Icons.image_not_supported,
-                                size: 40,
-                                color: subtitleColor,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: selectedImagePath,
-                      dropdownColor: dialogBg,
-                      style: TextStyle(color: textColor, fontSize: 14),
-                      decoration: InputDecoration(
-                        labelText: 'Select Image from Assets Folder',
-                        labelStyle: TextStyle(color: subtitleColor),
-                        border: const OutlineInputBorder(),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: isDarkMode ? Colors.grey[700]! : Colors.grey[300]!),
-                        ),
-                      ),
-                      items: _localImages.map((String path) {
-                        return DropdownMenuItem<String>(
-                          value: path,
-                          child: Text(
-                            path.replaceAll('assets/images/', ''),
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: textColor),
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: (newValue) {
-                        if (newValue != null) {
-                          selectedImagePath = newValue;
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance.collection('models').snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(child: LinearProgressIndicator(color: primaryColor));
-                        }
-
-                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return Text(
-                            'No models found in database',
-                            style: TextStyle(color: Colors.red[400], fontSize: 12),
-                          );
-                        }
-
-                        final List<String> modelList = snapshot.data!.docs
-                            .map((d) => (d.data() as Map<String, dynamic>)['name'].toString())
-                            .toList();
-
-                        if (selectedModel == null || !modelList.contains(selectedModel)) {
-                          selectedModel = modelList.first;
-                        }
-
-                        return DropdownButtonFormField<String>(
-                          value: selectedModel,
-                          dropdownColor: dialogBg,
-                          style: TextStyle(color: textColor, fontSize: 14),
-                          decoration: InputDecoration(
-                            labelText: 'Select Model from Database',
-                            labelStyle: TextStyle(color: subtitleColor),
-                            border: const OutlineInputBorder(),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: isDarkMode ? Colors.grey[700]! : Colors.grey[300]!),
-                            ),
-                          ),
-                          items: modelList.map((String value) {
-                            return DropdownMenuItem<String>(
-                              value: value,
-                              child: Text(value, style: TextStyle(color: textColor)),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            selectedModel = val;
-                          },
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: priceController,
-                      style: TextStyle(color: textColor),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: 'Price (\$)',
-                        labelStyle: TextStyle(color: subtitleColor),
-                        border: const OutlineInputBorder(),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: isDarkMode ? Colors.grey[700]! : Colors.grey[300]!),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: discountController,
-                      style: TextStyle(color: textColor),
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: 'Discount (%)',
-                        labelStyle: TextStyle(color: subtitleColor),
-                        border: const OutlineInputBorder(),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: isDarkMode ? Colors.grey[700]! : Colors.grey[300]!),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: textController,
-                      style: TextStyle(color: textColor),
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        labelText: 'Description / Text',
-                        labelStyle: TextStyle(color: subtitleColor),
-                        border: const OutlineInputBorder(),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: isDarkMode ? Colors.grey[700]! : Colors.grey[300]!),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text('Cancel', style: TextStyle(color: subtitleColor)),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
-                  onPressed: () async {
-                    if (nameController.text.trim().isEmpty) return;
-
-                    final productData = {
-                      'name': nameController.text.trim(),
-                      'model': selectedModel ?? '',
-                      'price': double.tryParse(priceController.text.trim()) ?? 0.0,
-                      'image': selectedImagePath,
-                      'text': textController.text.trim(),
-                      'discount': double.tryParse(discountController.text.trim()) ?? 0.0,
-                      'updatedAt': FieldValue.serverTimestamp(),
-                    };
-
-                    if (isEditing) {
-                      await FirebaseFirestore.instance
-                          .collection('products')
-                          .doc(doc.id)
-                          .update(productData);
-                    } else {
-                      productData['createdAt'] = FieldValue.serverTimestamp();
-                      await FirebaseFirestore.instance
-                          .collection('products')
-                          .add(productData);
-                    }
-
-                    if (context.mounted) Navigator.pop(context);
-                  },
-                  child: Text(
-                    isEditing ? 'Update' : 'Save',
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
+  bool _isEditingMode = false;
 
   void _confirmDelete(BuildContext context, String docId) {
     showDialog(
@@ -400,8 +133,27 @@ class _ManageProductsCardState extends State<ManageProductsCard> {
             iconTheme: IconThemeData(color: textColor),
             actions: [
               IconButton(
+                icon: Icon(
+                  _isEditingMode ? Icons.done : Icons.edit,
+                  color: _isEditingMode ? Colors.green : textColor,
+                ),
+                tooltip: _isEditingMode ? 'Done' : 'Edit Mode',
+                onPressed: () {
+                  setState(() {
+                    _isEditingMode = !_isEditingMode;
+                  });
+                },
+              ),
+              IconButton(
                 icon: Icon(Icons.add, color: textColor),
-                onPressed: () => _showProductFormDialog(context),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AddProductScreen(),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -469,7 +221,6 @@ class _ManageProductsCardState extends State<ManageProductsCard> {
 
               return Column(
                 children: [
-                  // Search Bar
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
                     child: TextField(
@@ -515,8 +266,6 @@ class _ManageProductsCardState extends State<ManageProductsCard> {
                       ),
                     ),
                   ),
-
-                  // Underline Tabs Bar (Horizontal Scrollable)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     color: cardColor,
@@ -535,8 +284,6 @@ class _ManageProductsCardState extends State<ManageProductsCard> {
                     ),
                   ),
                   const Divider(height: 1),
-
-                  // Products List
                   Expanded(
                     child: products.isEmpty
                         ? Center(
@@ -579,28 +326,27 @@ class _ManageProductsCardState extends State<ManageProductsCard> {
                                   child: Row(
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
+                                      // ជំនួសផ្នែក Container នៃរូបភាពដែលមានស្រាប់ជាមួយកូដនេះ៖
                                       Container(
-                                        width: 75,
-                                        constraints: const BoxConstraints(maxHeight: 85),
+                                        width: 80, // កំណត់ទទឹងថេរ
+                                        height: 80, // កំណត់កម្ពស់ថេរ
                                         decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(8),
-                                          color: isDarkMode ? Colors.grey[850] : Colors.grey[200],
+                                          borderRadius: BorderRadius.circular(10),
+                                          color: cardColor,
                                         ),
                                         child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: Image.asset(
-                                            imagePath,
-                                            fit: BoxFit.contain,
-                                            errorBuilder: (_, __, ___) => SizedBox(
-                                              height: 75,
-                                              child: Center(
-                                                child: Icon(
-                                                  Icons.image_not_supported,
-                                                  color: subColor,
+                                          borderRadius: BorderRadius.circular(10),
+                                          child: imagePath.startsWith('http')
+                                              ? Image.network(
+                                                  imagePath,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.grey),
+                                                )
+                                              : Image.asset(
+                                                  imagePath,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.grey),
                                                 ),
-                                              ),
-                                            ),
-                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 12),
@@ -689,20 +435,30 @@ class _ManageProductsCardState extends State<ManageProductsCard> {
                                           ],
                                         ),
                                       ),
-                                      IconButton(
-                                        icon: Icon(
-                                          Icons.edit_outlined,
-                                          color: isDarkMode ? Colors.blueAccent : Colors.blue,
+                                      if (_isEditingMode) ...[
+                                        IconButton(
+                                          icon: Icon(
+                                            Icons.edit_outlined,
+                                            color: isDarkMode ? Colors.blueAccent : Colors.blue,
+                                          ),
+                                          onPressed: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (context) => EditProductScreen(productDoc: doc),
+                                              ),
+                                            );
+                                          },
                                         ),
-                                        onPressed: () => _showProductFormDialog(context, doc: doc),
-                                      ),
-                                      IconButton(
-                                        icon: Icon(
-                                          Icons.delete_outline,
-                                          color: isDarkMode ? Colors.redAccent : Colors.red,
+                                        
+                                        IconButton(
+                                          icon: Icon(
+                                            Icons.delete_outline,
+                                            color: isDarkMode ? Colors.redAccent : Colors.red,
+                                          ),
+                                          onPressed: () => _confirmDelete(context, doc.id),
                                         ),
-                                        onPressed: () => _confirmDelete(context, doc.id),
-                                      ),
+                                      ],
                                     ],
                                   ),
                                 ),

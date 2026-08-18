@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:project_t1/config/app_colors.dart';
 import 'package:project_t1/services/cart_manager.dart';
+import 'package:project_t1/screens/item_detail_screen.dart'; // 1. Import ទំព័រ ItemDetailScreen
 
 class FavoritesCard extends StatelessWidget {
   const FavoritesCard({super.key});
@@ -56,7 +57,6 @@ class FavoritesCard extends StatelessWidget {
                   ),
                 )
               : StreamBuilder<QuerySnapshot>(
-                  // Removed .orderBy() to prevent composite index requirement
                   stream: FirebaseFirestore.instance
                       .collection('favorites')
                       .where('userId', isEqualTo: currentUser.uid)
@@ -105,7 +105,7 @@ class FavoritesCard extends StatelessWidget {
 
                     final favorites = snapshot.data!.docs.toList();
 
-                    // Sort the items in-memory by 'createdAt' descending (newest first)
+                    // Sort items in-memory by 'createdAt' descending (newest first)
                     favorites.sort((a, b) {
                       final aData = a.data() as Map<String, dynamic>;
                       final bData = b.data() as Map<String, dynamic>;
@@ -116,7 +116,7 @@ class FavoritesCard extends StatelessWidget {
                     });
 
                     return ListView.builder(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       itemCount: favorites.length,
                       itemBuilder: (context, index) {
                         final doc = favorites[index];
@@ -129,105 +129,134 @@ class FavoritesCard extends StatelessWidget {
                         final double finalPrice = discount > 0 ? price - (price * (discount / 100)) : price;
                         final String imagePath = data['image'] ?? data['imageUrl'] ?? '';
 
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(isDarkMode ? 0.2 : 0.03),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                        // 2. ប្រើ Dismissible ដើម្បីអូសឆ្វេង (Swipe Left) ដើម្បីលុប
+                        return Dismissible(
+                          key: Key(productId),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            margin: const EdgeInsets.only(bottom: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.red,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.delete_outline,
+                              color: Colors.white,
+                            ),
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: Row(
-                              children: [
-                                // Product Image Box
-                                Container(
-                                  width: 75,
-                                  constraints: const BoxConstraints(maxHeight: 85),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(8),
-                                    color: isDarkMode ? AppColors.darkCard : Colors.white,
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: imagePath.isNotEmpty
-                                        ? (imagePath.startsWith('http')
-                                            ? Image.network(imagePath, fit: BoxFit.contain)
-                                            : Image.asset(imagePath, fit: BoxFit.contain, 
-                                                errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported)))
-                                        : const Icon(Icons.image_not_supported),
-                                  ),
+                          onDismissed: (direction) {
+                            _removeFavorite(context, productId);
+                          },
+                          // 3. ប្រើ GestureDetector ដើម្បីចុចចូលទៅកាន់ ItemDetailScreen
+                          child: GestureDetector(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ItemDetailScreen(itemData: data),
                                 ),
-                                const SizedBox(width: 12),
-                                // Details
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        name,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
-                                          color: textColor,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          Text(
-                                            '\$${finalPrice.toStringAsFixed(2)}',
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                              color: primaryColor,
+                              );
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: cardColor,
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(isDarkMode ? 0.2 : 0.04),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  // 4. កំណត់ទំហំរូបភាពថេរ 80x80 និងប្រើ BoxFit.contain
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: SizedBox(
+                                      width: 80,
+                                      height: 80,
+                                      child: imagePath.isNotEmpty
+                                          ? (imagePath.startsWith('http')
+                                              ? Image.network(imagePath, fit: BoxFit.contain)
+                                              : Image.asset(
+                                                  imagePath,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (_, __, ___) => Container(
+                                                    color: Colors.grey[200],
+                                                    child: const Icon(Icons.image_not_supported, color: Colors.grey),
+                                                  ),
+                                                ))
+                                          : Container(
+                                              color: Colors.grey[200],
+                                              child: const Icon(Icons.image, color: Colors.grey),
                                             ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  // Details
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          name,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                            color: textColor,
                                           ),
-                                          if (discount > 0) ...[
-                                            const SizedBox(width: 6),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          children: [
                                             Text(
-                                              '\$${price.toStringAsFixed(2)}',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: subtitleColor,
-                                                decoration: TextDecoration.lineThrough,
+                                              '\$${finalPrice.toStringAsFixed(2)}',
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.bold,
+                                                color: primaryColor,
                                               ),
                                             ),
+                                            if (discount > 0) ...[
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                '\$${price.toStringAsFixed(2)}',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: subtitleColor,
+                                                  decoration: TextDecoration.lineThrough,
+                                                ),
+                                              ),
+                                            ],
                                           ],
-                                        ],
-                                      ),
-                                    ],
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                // Add to Cart Button
-                                IconButton(
-                                  icon: const Icon(Icons.shopping_cart_outlined, color: primaryColor),
-                                  onPressed: () async {
-                                    await cartManager.addToCart(data);
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Added to Cart!')),
-                                      );
-                                    }
-                                  },
-                                ),
-                                // Remove Favorite Button
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.favorite,
-                                    color: isDarkMode ? Colors.redAccent : Colors.red,
+                                  // Add to Cart Button (នៅคงទុកប៊ូតុង Add to Cart ដដែល តែបានលុបប៊ូតុង Delete ចោល)
+                                  IconButton(
+                                    icon: const Icon(Icons.shopping_cart_outlined, color: primaryColor),
+                                    onPressed: () async {
+                                      await cartManager.addToCart(data);
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Added to Cart!')),
+                                        );
+                                      }
+                                    },
                                   ),
-                                  onPressed: () => _removeFavorite(context, productId),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         );

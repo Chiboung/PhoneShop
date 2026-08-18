@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:project_t1/config/app_colors.dart';
+import 'package:project_t1/screens/cards/myorder_detail_screen.dart'; 
 
 class RevenueScreen extends StatelessWidget {
   const RevenueScreen({super.key});
@@ -57,7 +58,6 @@ class RevenueScreen extends StatelessWidget {
 
               for (var doc in docs) {
                 final data = doc.data() as Map<String, dynamic>;
-                // Consider orders that are completed or paid
                 if (data['status'] == 'completed' || data['status'] == 'paid') {
                   double amount = (data['totalAmount'] ?? 0).toDouble();
                   totalRev += amount;
@@ -66,19 +66,15 @@ class RevenueScreen extends StatelessWidget {
                   Timestamp? timestamp = data['createdAt'] ?? data['orderDate'];
                   if (timestamp != null) {
                     DateTime date = timestamp.toDate();
-                    // Today
                     if (date.year == now.year && date.month == now.month && date.day == now.day) {
                       dayRev += amount;
                     }
-                    // This Week (last 7 days)
                     if (now.difference(date).inDays <= 7) {
                       weekRev += amount;
                     }
-                    // This Month
                     if (date.year == now.year && date.month == now.month) {
                       monthRev += amount;
                     }
-                    // This Year
                     if (date.year == now.year) {
                       yearRev += amount;
                     }
@@ -91,7 +87,7 @@ class RevenueScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Total Revenue Banner Card
+                    // Total Revenue Banner
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
@@ -113,31 +109,18 @@ class RevenueScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Total Lifetime Revenue',
-                            style: TextStyle(color: Colors.white70, fontSize: 14),
-                          ),
+                          const Text('Total Lifetime Revenue', style: TextStyle(color: Colors.white70, fontSize: 14)),
                           const SizedBox(height: 8),
-                          Text(
-                            '\$${totalRev.toStringAsFixed(2)}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 32,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          Text('\$${totalRev.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
                     const SizedBox(height: 24),
 
-                    Text(
-                      'Breakdown Overview',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor),
-                    ),
+                    Text('Breakdown Overview', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor)),
                     const SizedBox(height: 12),
 
-                    // Grid Breakdown Cards (Day, Week, Month, Year)
+                    // Grid Breakdown
                     GridView.count(
                       crossAxisCount: 2,
                       shrinkWrap: true,
@@ -154,75 +137,60 @@ class RevenueScreen extends StatelessWidget {
                     ),
 
                     const SizedBox(height: 24),
-                    Text(
-                      'Recent Paid Orders',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor),
-                    ),
+                    Text('Recent Paid Orders', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor)),
                     const SizedBox(height: 12),
 
                     // Recent Paid Orders List
-                    paidOrders.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.all(20.0),
-                            child: Center(
-                              child: Text('No paid orders found yet.', style: TextStyle(color: subtitleColor)),
-                            ),
-                          )
-                        : ListView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: paidOrders.length > 10 ? 10 : paidOrders.length, // Show up to 10 latest
-                            itemBuilder: (context, index) {
-                              final orderData = paidOrders[index].data() as Map<String, dynamic>;
-                              final String orderId = paidOrders[index].id.substring(0, 8).toUpperCase();
-                              final double amount = (orderData['totalAmount'] ?? 0).toDouble();
-                              final String customerName = orderData['customerName'] ?? orderData['userName'] ?? 'Customer';
-                              Timestamp? ts = orderData['createdAt'] ?? orderData['orderDate'];
-                              String dateStr = ts != null
-                                  ? '${ts.toDate().year}-${ts.toDate().month.toString().padLeft(2, '0')}-${ts.toDate().day.toString().padLeft(2, '0')}'
-                                  : '';
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: paidOrders.length > 10 ? 10 : paidOrders.length,
+                      itemBuilder: (context, index) {
+                        final orderDoc = paidOrders[index];
+                        final orderData = orderDoc.data() as Map<String, dynamic>;
+                        final String orderId = orderDoc.id.substring(0, 8).toUpperCase();
+                        final double amount = (orderData['totalAmount'] ?? 0).toDouble();
+                        final String customerName = orderData['customerName'] ?? orderData['userName'] ?? 'Customer';
+                        Timestamp? ts = orderData['createdAt'] ?? orderData['orderDate'];
+                        String dateStr = ts != null ? '${ts.toDate().year}-${ts.toDate().month.toString().padLeft(2, '0')}-${ts.toDate().day.toString().padLeft(2, '0')}' : '';
 
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 10),
-                                decoration: BoxDecoration(
-                                  color: cardColor,
-                                  borderRadius: BorderRadius.circular(10),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(isDarkMode ? 0.2 : 0.02),
-                                      blurRadius: 4,
-                                    ),
-                                  ],
-                                ),
-                                child: ListTile(
-                                  leading: Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: Colors.green.withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Icon(Icons.check_circle_outline, color: Colors.green),
-                                  ),
-                                  title: Text(
-                                    'Order #$orderId - $customerName',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: textColor),
-                                  ),
-                                  subtitle: Text(
-                                    dateStr,
-                                    style: TextStyle(fontSize: 12, color: subtitleColor),
-                                  ),
-                                  trailing: Text(
-                                    '+\$${amount.toStringAsFixed(2)}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                      color: Colors.green,
-                                    ),
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(isDarkMode ? 0.2 : 0.02),
+                                blurRadius: 4,
+                              ),
+                            ],
+                          ),
+                          child: ListTile(
+                            onTap: () {
+                              // បន្ថែមការរុញទៅកាន់ទំព័រលម្អិត
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => MyorderDetailScreen(
+                                    orderData: orderData,
+                                    orderId: orderDoc.id,
                                   ),
                                 ),
                               );
                             },
+                            leading: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                              child: const Icon(Icons.check_circle_outline, color: Colors.green),
+                            ),
+                            title: Text('Order #$orderId - $customerName', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: textColor)),
+                            subtitle: Text(dateStr, style: TextStyle(fontSize: 12, color: subtitleColor)),
+                            trailing: Text('+\$${amount.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.green)),
                           ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               );
@@ -233,27 +201,14 @@ class RevenueScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBreakdownCard(
-    String title,
-    String amount,
-    IconData icon,
-    Color color,
-    Color cardColor,
-    Color textColor,
-    Color subtitleColor,
-    bool isDarkMode,
-  ) {
+  Widget _buildBreakdownCard(String title, String amount, IconData icon, Color color, Color cardColor, Color textColor, Color subtitleColor, bool isDarkMode) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDarkMode ? 0.2 : 0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
+          BoxShadow(color: Colors.black.withOpacity(isDarkMode ? 0.2 : 0.03), blurRadius: 6, offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -267,10 +222,7 @@ class RevenueScreen extends StatelessWidget {
               Icon(icon, color: color, size: 20),
             ],
           ),
-          Text(
-            amount,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor),
-          ),
+          Text(amount, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor)),
         ],
       ),
     );

@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:project_t1/config/app_colors.dart';
 
-class MyorderDetailScreen extends StatelessWidget {
+class MyorderDetailScreen extends StatefulWidget {
   final String orderId;
   final Map<String, dynamic> orderData;
 
@@ -11,7 +11,38 @@ class MyorderDetailScreen extends StatelessWidget {
     required this.orderId,
     required this.orderData,
   });
-  
+
+  @override
+  State<MyorderDetailScreen> createState() => _MyorderDetailScreenState();
+}
+
+class _MyorderDetailScreenState extends State<MyorderDetailScreen> {
+
+  String? _fetchedName;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchUserData();
+  }
+
+  // ទាញយកឈ្មោះពី Firestore ប្រសិនបើមិនមានក្នុង orderData
+  Future<void> _fetchUserData() async {
+    final userId = widget.orderData['userId'] ?? widget.orderData['customerId'];
+    if (userId != null && userId is String) {
+      try {
+        final userDoc = await FirebaseFirestore.instance.collection('users').doc(userId).get();
+        if (userDoc.exists && mounted) {
+          setState(() {
+            _fetchedName = userDoc.data()?['displayName'] ?? userDoc.data()?['name'];
+          });
+        }
+      } catch (e) {
+        debugPrint('Error fetching user: $e');
+      }
+    }
+  }
+
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'completed':
@@ -38,26 +69,32 @@ class MyorderDetailScreen extends StatelessWidget {
         const primaryColor = AppColors.bgColor;
 
         // Extract order details safely
-        final String status = (orderData['status'] ?? 'pending').toString().toLowerCase();
-        final String shippingAddress = orderData['shippingAddress'] ?? 'No address provided';
-        final String paymentMethod = orderData['paymentMethod'] ?? 'N/A';
-        final String phoneNumber = orderData['phone'] ?? orderData['phoneNumber'] ?? 'N/A';
+        final String status = (widget.orderData['status'] ?? 'pending').toString().toLowerCase();
+        final String customerName = widget.orderData['customerName'] 
+            ?? widget.orderData['displayName'] 
+            ?? widget.orderData['name'] 
+            ?? _fetchedName 
+            ?? 'N/A';
+
+        final String shippingAddress = widget.orderData['shippingAddress'] ?? 'No address provided';
+        final String paymentMethod = widget.orderData['paymentMethod'] ?? 'N/A';
+        final String phoneNumber = widget.orderData['phone'] ?? widget.orderData['phoneNumber'] ?? 'N/A';
         
-        final num rawTotal = orderData['totalPrice'] ?? orderData['totalAmount'] ?? 0;
+        final num rawTotal = widget.orderData['totalPrice'] ?? widget.orderData['totalAmount'] ?? 0;
         final double totalPrice = rawTotal.toDouble();
-        final items = orderData['items'] as List<dynamic>? ?? [];
+        final items = widget.orderData['items'] as List<dynamic>? ?? [];
 
         // Extract promo code details safely
-        final String? promoCode = orderData['promoCode'];
-        final num? rawDiscount = orderData['discountAmount'] ?? orderData['discount'];
+        final String? promoCode = widget.orderData['promoCode'];
+        final num? rawDiscount = widget.orderData['discountAmount'] ?? widget.orderData['discount'];
         final double discountAmount = rawDiscount != null ? rawDiscount.toDouble() : 0.0;
-        final num? rawSubtotal = orderData['subtotal'] ?? orderData['subTotal'];
+        final num? rawSubtotal = widget.orderData['subtotal'] ?? widget.orderData['subTotal'];
         final double subtotal = rawSubtotal != null ? rawSubtotal.toDouble() : totalPrice + discountAmount;
 
         // Format Date
         String formattedDate = 'N/A';
-        if (orderData['createdAt'] != null && orderData['createdAt'] is Timestamp) {
-          final DateTime dateTime = (orderData['createdAt'] as Timestamp).toDate();
+        if (widget.orderData['createdAt'] != null && widget.orderData['createdAt'] is Timestamp) {
+          final DateTime dateTime = (widget.orderData['createdAt'] as Timestamp).toDate();
           formattedDate = '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')} '
               '${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
         }
@@ -113,7 +150,7 @@ class MyorderDetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            orderId.length >= 8 ? orderId.substring(0, 8).toUpperCase() : orderId.toUpperCase(),
+                            widget.orderId.length >= 8 ? widget.orderId.substring(0, 8).toUpperCase() : widget.orderId.toUpperCase(),
                             style: TextStyle(fontWeight: FontWeight.bold, color: textColor, fontSize: 14),
                           ),
                         ],
@@ -163,9 +200,11 @@ class MyorderDetailScreen extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.bold, color: textColor, fontSize: 15),
                       ),
                       const Divider(height: 20),
+                      _buildInfoRow('Full Name:', customerName, textColor, subtitleColor),
+                      const SizedBox(height: 8),
                       _buildInfoRow('Phone Number:', phoneNumber, textColor, subtitleColor),
                       const SizedBox(height: 8),
-                      _buildInfoRow('Shipping Address:', shippingAddress, textColor, subtitleColor),
+                      _buildInfoRow('Address:', shippingAddress, textColor, subtitleColor),
                       const SizedBox(height: 8),
                       _buildInfoRow('Payment Method:', paymentMethod, textColor, subtitleColor),
                       const SizedBox(height: 8),
@@ -214,17 +253,28 @@ class MyorderDetailScreen extends StatelessWidget {
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
                                 child: Container(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 50,
-                                    minHeight: 50,
-                                    maxWidth: 70,
-                                    maxHeight: 70,
-                                  ),
+                                  width: 70,
+                                  height: 70,
                                   color: isDarkMode ? AppColors.darkCard : AppColors.white,
                                   child: itemImage.isNotEmpty
+                                  ? (itemImage.startsWith('http')
                                       ? Image.network(
                                           itemImage,
-                                          fit: BoxFit.cover,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (context, error, stackTrace) => const SizedBox(
+                                            width: 50,
+                                            height: 50,
+                                            
+                                            child: Icon(
+                                              Icons.image_not_supported,
+                                              size: 20,
+                                              color: Colors.grey,
+                                            ),
+                                          ),
+                                        )
+                                      : Image.asset(
+                                          itemImage,
+                                          fit: BoxFit.contain,
                                           errorBuilder: (context, error, stackTrace) => const SizedBox(
                                             width: 50,
                                             height: 50,
@@ -234,7 +284,7 @@ class MyorderDetailScreen extends StatelessWidget {
                                               color: Colors.grey,
                                             ),
                                           ),
-                                        )
+                                        ))
                                       : const SizedBox(
                                           width: 50,
                                           height: 50,
@@ -402,7 +452,7 @@ class MyorderDetailScreen extends StatelessWidget {
 
                           if (shouldCancel == true) {
                             try {
-                              await FirebaseFirestore.instance.collection('orders').doc(orderId).update({
+                              await FirebaseFirestore.instance.collection('orders').doc(widget.orderId).update({
                                 'status': 'cancelled',
                               });
                               if (context.mounted) {
@@ -441,7 +491,7 @@ class MyorderDetailScreen extends StatelessWidget {
 
                           if (shouldDelete == true) {
                             try {
-                              await FirebaseFirestore.instance.collection('orders').doc(orderId).delete();
+                              await FirebaseFirestore.instance.collection('orders').doc(widget.orderId).delete();
                               if (context.mounted) {
                                 Navigator.pop(context);
                                 ScaffoldMessenger.of(context).showSnackBar(

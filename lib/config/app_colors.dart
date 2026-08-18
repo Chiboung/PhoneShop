@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AppColors {
   static const bgColor = Colors.lightBlue;
@@ -12,11 +13,21 @@ class AppColors {
   static const white = Colors.white;
   static const red = Colors.red;
   
-  // Dark Mode Custom Colors
   static const darkBg = Color(0xFF121212);
   static const darkCard = Color(0xFF1E1E1E);
   static const darkText = Colors.white;
 }
 
-// Global Notifier to control Dark Mode app-wide
 final ValueNotifier<bool> appDarkModeNotifier = ValueNotifier<bool>(false);
+
+Future<void> loadThemePreference() async {
+  final SharedPreferences prefs = await SharedPreferences.getInstance();
+  bool isDark = prefs.getBool('isDarkMode') ?? false;
+  appDarkModeNotifier.value = isDark;
+}
+
+Future<void> saveThemePreference(bool isDark) async {
+  final SharedPreferences prefs = await SharedPreferences.getInstance();
+  await prefs.setBool('isDarkMode', isDark);
+  appDarkModeNotifier.value = isDark;
+}

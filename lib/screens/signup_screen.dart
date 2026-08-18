@@ -34,7 +34,7 @@ class _SignupScreenState extends State<SignupScreen> {
     try {
       EasyLoading.show(status: 'Registering...');
 
-      // 1. បង្កើត Account ក្នុង Firebase Auth
+      // 1. Create Account in Firebase Auth
       UserCredential userCredential =
           await FirebaseAuth.instance.createUserWithEmailAndPassword(
         email: txtemail.text.trim(),
@@ -44,14 +44,14 @@ class _SignupScreenState extends State<SignupScreen> {
       final user = userCredential.user;
 
       if (user != null) {
-        // 2. ផ្ញើ Email Verification (ប្រើ try-catch ដោយឡែក)
+        // 2. Send Email Verification
         try {
           await user.sendEmailVerification();
         } catch (e) {
           debugPrint('Verification email error: $e');
         }
 
-        // 3. រក្សាទុកទិន្នន័យ User ចូល Firestore Database
+        // 3. Save User profile into Firestore Database
         await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
           'uid': user.uid,
           'displayName': txtfullname.text.trim(),
@@ -63,8 +63,8 @@ class _SignupScreenState extends State<SignupScreen> {
         });
 
         EasyLoading.dismiss();
-        EasyLoading.showSuccess('Registered user successfully!');
-
+        EasyLoading.showSuccess('Registered user successfully! Please check your email for verification.');
+                              
         if (!mounted) return;
         Navigator.pop(context);
       }
@@ -72,11 +72,11 @@ class _SignupScreenState extends State<SignupScreen> {
       EasyLoading.dismiss();
       String message = 'Registration failed!';
       if (ex.code == 'email-already-in-use') {
-        message = 'Email នេះមានក្នុងប្រព័ន្ធរួចហើយ!';
+        message = 'This email is already in use!';
       } else if (ex.code == 'weak-password') {
-        message = 'Password ខ្សោយពេក!';
+        message = 'The password is too weak!';
       } else if (ex.code == 'invalid-email') {
-        message = 'ទម្រង់ Email មិនត្រឹមត្រូវ!';
+        message = 'The email address is invalid!';
       } else {
         message = ex.message ?? message;
       }

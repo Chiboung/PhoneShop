@@ -90,17 +90,18 @@ class UserProfileScreen extends StatelessWidget {
             elevation: 0,
             title: Text(
               'My Profile',
-              style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+              style: TextStyle(color: textColor, ),
             ),
             centerTitle: true,
             actions: [
               IconButton(
                 icon: Icon(
-                  isDarkMode ? Icons.dark_mode : Icons.light_mode,
+                  isDarkMode ? Icons.nightlight_round : Icons.wb_sunny,
                   color: textColor,
                 ),
                 onPressed: () {
-                  appDarkModeNotifier.value = !isDarkMode;
+                  // ហៅមុខងាររក្សាទុក និងប្តូរ Theme
+                  saveThemePreference(!isDarkMode);
                 },
               ),
             ],
